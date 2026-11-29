@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pushups">
+<meta name="theme-color" content="#000000">
+<title>Pushup Tracker</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+:root{
+  --bg:#070707; --panel:#121212; --panel2:#1a1a1a; --line:#2b2b2b;
+  --red:#D40000; --red-hi:#ff2a1f; --red-dk:#5c0000; --red-faint:#260707;
+  --cream:#f3ecdc; --muted:#8f887c;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--cream);
+  font-family:"Futura","Avenir Next","Century Gothic","Trebuchet MS",sans-serif;}
+body{min-height:100vh;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(212,0,0,.18), transparent 55%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0 1px, transparent 1px 22px),
+    var(--bg);}
+button{font:inherit;cursor:pointer}
+#app{max-width:520px;margin:0 auto;
+  padding:calc(env(safe-area-inset-top) + 16px) 14px calc(86px + env(safe-area-inset-bottom));}
+
+/* Deco section rule */
+.rule{display:flex;align-items:center;gap:10px;color:var(--red);font-size:11px;letter-spacing:.32em;
+  text-transform:uppercase;margin:22px 0 10px}
+.rule::before,.rule::after{content:"";flex:1;height:4px;border-top:1px solid var(--red);border-bottom:1px solid rgba(212,0,0,.4)}
+
+/* Cards */
+.card{position:relative;background:linear-gradient(180deg,#151515,#0d0d0d);border:1px solid #3a0a0a;padding:16px;margin-bottom:12px}
+.card::before,.card::after{content:"";position:absolute;width:14px;height:14px;border:2px solid var(--red);pointer-events:none}
+.card::before{top:-1px;left:-1px;border-right:none;border-bottom:none}
+.card::after{bottom:-1px;right:-1px;border-left:none;border-top:none}
+
+/* Ring */
+.hero{display:flex;flex-direction:column;align-items:center}
+.ring-wrap{position:relative;width:220px;height:220px}
+.ring{width:220px;height:220px}
+.ring-bg{fill:none;stroke:var(--red-faint);stroke-width:12}
+.ring-fg{fill:none;stroke:var(--red);stroke-width:12;transition:stroke-dashoffset .5s ease}
+.tick{stroke:#2e1010;stroke-width:2}
+.tick.lit{stroke:var(--red-hi)}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring-total{font-size:54px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.ring-goal{font-size:11px;letter-spacing:.28em;color:var(--muted);margin-top:6px;text-transform:uppercase}
+.ring-flag{font-size:10px;letter-spacing:.3em;color:var(--red-hi);margin-top:6px;min-height:12px}
+.hero-sub{font-size:11px;letter-spacing:.28em;color:var(--muted);text-transform:uppercase;margin-top:6px}
+
+/* Streak + stat tiles */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--red);padding:12px}
+.tile-label{font-size:9px;letter-spacing:.26em;color:var(--muted);text-transform:uppercase}
+.tile-val{font-size:28px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.tile-val small{font-size:12px;font-weight:400;color:var(--muted);letter-spacing:.1em}
+.tile-sub{font-size:11px;color:var(--muted);margin-top:3px;min-height:14px}
+.tile-sub.warn{color:var(--red-hi)}
+.bar{height:4px;background:var(--red-faint);margin-top:8px}
+.bar>i{display:block;height:100%;background:var(--red);max-width:100%}
+
+/* Keypad */
+.display{font-size:58px;font-weight:700;text-align:center;letter-spacing:.06em;min-height:78px;
+  font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line);margin-bottom:12px;padding-bottom:6px}
+.display.empty{color:#3a3a3a}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chamfer{clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}
+.key{height:58px;font-size:24px;color:var(--cream);background:var(--panel2);border:none;touch-action:manipulation}
+.key:active{background:var(--red-dk)}
+.key.fn{font-size:12px;letter-spacing:.2em;color:var(--muted)}
+.btn{display:block;width:100%;height:54px;border:none;background:var(--red);color:#fff;font-size:14px;
+  letter-spacing:.35em;text-transform:uppercase;margin-top:10px;touch-action:manipulation}
+.btn:active{background:var(--red-hi)}
+.btn:disabled{background:#2c0909;color:#6d5050}
+.btn.ghost{background:var(--panel2);color:var(--cream)}
+.btn.small{height:44px;font-size:12px}
+
+/* Set rows */
+.set-row{display:flex;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.set-row:last-child{border-bottom:none}
+.set-num{font-size:10px;letter-spacing:.22em;color:var(--muted);width:60px}
+.set-time{flex:1;font-size:13px;color:var(--muted)}
+.set-count{font-size:22px;font-weight:700;margin-right:8px;font-variant-numeric:tabular-nums}
+.icon-btn{background:none;border:1px solid var(--line);color:var(--cream);font-size:10px;letter-spacing:.16em;padding:7px 9px;margin-left:6px}
+.icon-btn:active{border-color:var(--red)}
+.empty-note{color:var(--muted);font-size:13px;text-align:center;padding:8px 0}
+
+/* Calendar */
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-title{font-size:15px;letter-spacing:.3em;text-transform:uppercase}
+.cal-sub{font-size:11px;color:var(--muted);text-align:center;letter-spacing:.12em;margin-bottom:10px}
+.nav-btn{width:40px;height:36px;background:var(--panel2);border:1px solid var(--line);color:var(--cream);font-size:18px}
+.nav-btn:disabled{opacity:.3}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-dow{text-align:center;font-size:10px;color:var(--muted);letter-spacing:.12em;padding:4px 0}
+.cal-cell{position:relative;aspect-ratio:1/1.08;background:var(--panel2);border:1px solid var(--line);color:var(--cream);
+  display:flex;align-items:center;justify-content:center;padding:0}
+.cal-cell .d{position:absolute;top:2px;left:4px;font-size:9px;color:var(--muted)}
+.cal-cell .v{font-size:14px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+.cal-cell.has{border-color:var(--red)}
+.cal-cell.met{background:var(--red);border-color:var(--red);color:#fff}
+.cal-cell.met .d{color:rgba(255,255,255,.75)}
+.cal-cell.today{outline:1px solid var(--cream);outline-offset:1px}
+.cal-cell.sel{box-shadow:inset 0 0 0 2px var(--cream)}
+.cal-cell.blank{visibility:hidden}
+.cal-cell.future{opacity:.3}
+.legend{display:flex;gap:14px;justify-content:center;font-size:10px;color:var(--muted);letter-spacing:.12em;margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sw{display:inline-block;width:10px;height:10px;border:1px solid var(--red)}
+.sw.met{background:var(--red)}
+.day-title{font-size:13px;letter-spacing:.24em;text-transform:uppercase;margin-bottom:4px}
+.day-sub{font-size:12px;color:var(--muted);margin-bottom:8px}
+
+/* Graph */
+.seg{display:flex;border:1px solid var(--red);margin-bottom:12px}
+.seg button{flex:1;background:none;border:none;color:var(--cream);font-size:11px;letter-spacing:.2em;padding:9px 0;text-transform:uppercase}
+.seg button.on{background:var(--red);color:#fff}
+#graph{width:100%;display:block;touch-action:manipulation}
+.readout{font-size:12px;color:var(--cream);text-align:center;min-height:16px;margin-bottom:6px;letter-spacing:.06em}
+.g-axis{font-size:9px;fill:var(--muted);font-family:inherit}
+.g-grid{stroke:#232323;stroke-width:1}
+.g-goal{fill:none;stroke:var(--cream);stroke-width:1.3;stroke-dasharray:4 3;opacity:.85}
+.g-sel{fill:none;stroke:var(--cream);stroke-width:1.2}
+.g-legend{display:flex;gap:14px;justify-content:center;font-size:10px;color:var(--muted);letter-spacing:.1em;margin-top:6px}
+.g-legend span{display:inline-flex;align-items:center;gap:5px}
+.dash{display:inline-block;width:16px;border-top:1.5px dashed var(--cream)}
+
+/* PR list */
+.pr-row{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
+.pr-row:last-child{border-bottom:none}
+.pr-label{font-size:10px;letter-spacing:.24em;color:var(--muted);text-transform:uppercase}
+.pr-val{font-size:20px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.pr-val small{display:block;font-size:11px;font-weight:400;color:var(--muted);letter-spacing:.04em}
+
+/* Settings */
+.field{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.field label{font-size:11px;letter-spacing:.24em;text-transform:uppercase}
+.field input{width:120px;background:var(--panel2);border:1px solid var(--line);color:var(--cream);
+  font:inherit;font-size:18px;padding:8px 10px;text-align:right;border-radius:0}
+.field input:focus{outline:none;border-color:var(--red)}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:10px}
+
+/* Tab bar */
+.tabbar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;z-index:40;
+  background:rgba(7,7,7,.96);border-top:1px solid var(--red);padding-bottom:env(safe-area-inset-bottom);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tabbar-inner{display:flex;width:100%;max-width:520px}
+.tab{flex:1;background:none;border:none;color:var(--muted);font-size:9px;letter-spacing:.24em;text-transform:uppercase;
+  padding:10px 0 9px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6}
+.tab.on{color:var(--cream)}
+.tab.on svg{stroke:var(--red-hi)}
+
+/* Modal + toast */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.modal[hidden]{display:none}
+.modal-card{width:100%;max-width:360px}
+.modal-title{font-size:13px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:4px}
+.modal-sub{font-size:12px;color:var(--muted);margin-bottom:12px}
+.modal-input{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--cream);font:inherit;
+  font-size:36px;font-weight:700;text-align:center;padding:10px;border-radius:0}
+.modal-input:focus{outline:none;border-color:var(--red)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;
+  background:#161616;border:1px solid var(--red);padding:10px 14px;display:flex;gap:16px;align-items:center;font-size:13px;
+  max-width:92vw;letter-spacing:.04em}
+.toast[hidden]{display:none}
+.toast button{background:none;border:none;color:var(--red-hi);font-size:12px;letter-spacing:.2em;text-transform:uppercase;padding:0}
+</style>
+</head>
+<body>
+<div id="app">
+  <main>
+    <!-- TODAY -->
+    <section class="view" id="view-today">
+      <div class="card hero">
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
+            <g id="ringTicks"></g>
+            <circle class="ring-bg" cx="110" cy="110" r="84"/>
+            <circle class="ring-fg" id="ringFg" cx="110" cy="110" r="84" transform="rotate(-90 110 110)"/>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-total" id="todayTotal">0</div>
+            <div class="ring-goal" id="todayGoal"></div>
+            <div class="ring-flag" id="todayFlag"></div>
+          </div>
+        </div>
+        <div class="hero-sub" id="todaySets"></div>
+      </div>
+
+      <div class="grid2" id="streakTiles"></div>
+
+      <div class="rule">Log a Set</div>
+      <div class="card">
+        <div class="display empty" id="display">0</div>
+        <div class="keys" id="keys">
+          <button class="key chamfer" data-k="1">1</button><button class="key chamfer" data-k="2">2</button><button class="key chamfer" data-k="3">3</button>
+          <button class="key chamfer" data-k="4">4</button><button class="key chamfer" data-k="5">5</button><button class="key chamfer" data-k="6">6</button>
+          <button class="key chamfer" data-k="7">7</button><button class="key chamfer" data-k="8">8</button><button class="key chamfer" data-k="9">9</button>
+          <button class="key chamfer fn" data-k="C">CLEAR</button><button class="key chamfer" data-k="0">0</button><button class="key chamfer fn" data-k="B">DEL</button>
+        </div>
+        <button class="btn chamfer" id="logBtn" disabled>Log Set</button>
+      </div>
+
+      <div class="rule">Today's Sets</div>
+      <div class="card" id="todayList"></div>
+
+      <div class="rule">Running Totals</div>
+      <div class="grid2" id="totalTiles"></div>
+    </section>
+
+    <!-- CALENDAR -->
+    <section class="view" id="view-calendar" hidden>
+      <div class="rule" style="margin-top:4px">History</div>
+      <div class="card">
+        <div class="cal-head">
+          <button class="nav-btn" id="calPrev" aria-label="Previous month">&lsaquo;</button>
+          <div class="cal-title" id="calTitle"></div>
+          <button class="nav-btn" id="calNext" aria-label="Next month">&rsaquo;</button>
+        </div>
+        <div class="cal-sub" id="calSub"></div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="legend"><span><i class="sw"></i>Sets logged</span><span><i class="sw met"></i>Goal met</span></div>
+      </div>
+      <div class="card" id="dayDetail"></div>
+    </section>
+
+    <!-- STATS -->
+    <section class="view" id="view-stats" hidden>
+      <div class="rule" style="margin-top:4px">Streaks</div>
+      <div class="grid2" id="statStreaks"></div>
+
+      <div class="rule">Over Time</div>
+      <div class="card">
+        <div class="seg" id="rangeSeg">
+          <button data-r="week">Week</button><button data-r="month">Month</button><button data-r="year">Year</button><button data-r="all">All</button>
+        </div>
+        <div class="readout" id="readout"></div>
+        <svg id="graph" height="230"></svg>
+        <div class="g-legend"><span><i class="sw met"></i>Goal met</span><span><i class="sw" style="background:var(--red-dk);border-color:var(--red-dk)"></i>Below goal</span><span><i class="dash"></i>Daily goal</span></div>
+      </div>
+      <div class="grid2" id="rangeTiles"></div>
+
+      <div class="rule">Personal Records</div>
+      <div class="card" id="prList"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings" hidden>
+      <div class="rule" style="margin-top:4px">Goals</div>
+      <div class="card">
+        <div class="field"><label for="gDaily">Daily</label><input id="gDaily" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></div>
+        <div class="field"><label for="gWeekly">Weekly</label><input id="gWeekly" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></div>
+        <div class="field"><label for="gMonthly">Monthly</label><input id="gMonthly" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></div>
+        <button class="btn chamfer small" id="saveGoals">Save Goals</button>
+        <div class="note">Goal changes apply from today forward. Past days keep the goal that was in place at the time, so your history and goal streak don't change.</div>
+      </div>
+
+      <div class="rule">Data</div>
+      <div class="card">
+        <button class="btn chamfer small ghost" id="exportBtn">Export Backup (JSON)</button>
+        <button class="btn chamfer small ghost" id="importBtn">Import Backup</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+        <div class="note">Data is stored on this device only. Export a backup periodically.<br>Days end at midnight Eastern. Weeks run Monday to Sunday.</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabbar">
+  <div class="tabbar-inner">
+    <button class="tab on" data-view="today"><svg viewBox="0 0 24 24"><path d="M12 2l9 10-9 10-9-10z"/><path d="M12 7l4.5 5L12 17l-4.5-5z"/></svg>Today</button>
+    <button class="tab" data-view="calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</button>
+    <button class="tab" data-view="stats"><svg viewBox="0 0 24 24"><path d="M4 21V11M10 21V5M16 21v-7M22 21H2"/></svg>Stats</button>
+    <button class="tab" data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button>
+  </div>
+</nav>
+
+<div class="modal" id="modal" hidden><div class="card modal-card" id="modalCard"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- Dates (all days computed in US Eastern) ---------- */
+const TZ = 'America/New_York';
+const STORE = 'pushupTracker.v1';
+const keyFmt  = new Intl.DateTimeFormat('en-US', {timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit'});
+const timeFmt = new Intl.DateTimeFormat('en-US', {timeZone:TZ, hour:'numeric', minute:'2-digit'});
+const MON  = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONF = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW  = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DOWF = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+function dayKey(ts){
+  const p = {};
+  for (const x of keyFmt.formatToParts(new Date(ts))) p[x.type] = x.value;
+  return `${p.year}-${p.month}-${p.day}`;
+}
+const todayKey = () => dayKey(Date.now());
+function k2d(k){ const [y,m,d] = k.split('-').map(Number); return new Date(Date.UTC(y, m-1, d)); }
+const d2k = d => d.toISOString().slice(0,10);
+function addDays(k, n){ const d = k2d(k); d.setUTCDate(d.getUTCDate() + n); return d2k(d); }
+const dow = k => k2d(k).getUTCDay();
+const mondayOf = k => addDays(k, -((dow(k) + 6) % 7));
+function monthEnd(ym){ const [y,m] = ym.split('-').map(Number); return d2k(new Date(Date.UTC(y, m, 0))); }
+function shiftMonth(ym, n){ const [y,m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m-1+n, 1)); return d2k(d).slice(0,7); }
+function fmtDay(k){ const [,m,d] = k.split('-').map(Number); return `${DOW[dow(k)]}, ${MON[m-1]} ${d}`; }
+function fmtDayYear(k){ const [y,m,d] = k.split('-').map(Number); return `${MON[m-1]} ${d}, ${y}`; }
+function fmtMonth(ym){ const [y,m] = ym.split('-').map(Number); return `${MONF[m-1]} ${y}`; }
+const fmtNum = n => Number(n).toLocaleString('en-US');
+const plural = (n, w) => `${fmtNum(n)} ${w}${n === 1 ? '' : 's'}`;
+
+/* ---------- Data ---------- */
+const DEFAULT_GOALS = {from:'2000-01-01', daily:50, weekly:350, monthly:1500};
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const isKey = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+const posInt = n => Number.isInteger(n) && n > 0;
+
+function normalize(d){
+  if (!d || !Array.isArray(d.sets)) return null;
+  const sets = [];
+  for (const s of d.sets){
+    if (!s || typeof s.ts !== 'number' || !isFinite(s.ts) || !posInt(s.count)) return null;
+    sets.push({id: typeof s.id === 'string' ? s.id : uid(), ts: s.ts, count: s.count});
+  }
+  let goals = Array.isArray(d.goals) ? d.goals.filter(g => g && isKey(g.from) && posInt(g.daily) && posInt(g.weekly) && posInt(g.monthly)) : [];
+  if (!goals.length) goals = [{...DEFAULT_GOALS}];
+  goals = goals.map(g => ({from:g.from, daily:g.daily, weekly:g.weekly, monthly:g.monthly}))
+               .sort((a,b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0);
+  return {version:1, sets, goals};
+}
+function load(){
+  try { const raw = localStorage.getItem(STORE); if (raw){ const d = normalize(JSON.parse(raw)); if (d) return d; } } catch(e) {}
+  return {version:1, sets:[], goals:[{...DEFAULT_GOALS}]};
+}
+function save(){
+  try { localStorage.setItem(STORE, JSON.stringify(data)); }
+  catch(e) { toast('Could not save on this device'); }
+}
+let data = load();
+
+function goalFor(k){
+  let g = data.goals[0];
+  for (const x of data.goals){ if (x.from <= k) g = x; else break; }
+  return g;
+}
+
+/* ---------- Index ---------- */
+let idx = {byDay:new Map(), keys:[]};
+function buildIndex(){
+  const byDay = new Map();
+  for (const s of data.sets){
+    const k = dayKey(s.ts);
+    let e = byDay.get(k);
+    if (!e){ e = {total:0, sets:[]}; byDay.set(k, e); }
+    e.total += s.count; e.sets.push(s);
+  }
+  for (const e of byDay.values()) e.sets.sort((a,b) => a.ts - b.ts);
+  idx = {byDay, keys:[...byDay.keys()].sort()};
+}
+const totalOn = k => { const e = idx.byDay.get(k); return e ? e.total : 0; };
+const setsOn  = k => { const e = idx.byDay.get(k); return e ? e.sets : []; };
+function sumRange(a, b){ let t = 0; for (const [k,e] of idx.byDay) if (k >= a && k <= b) t += e.total; return t; }
+function activeDays(a, b){ let n = 0; for (const k of idx.byDay.keys()) if (k >= a && k <= b) n++; return n; }
+
+const hasSet  = k => totalOn(k) > 0;
+const metGoal = k => { const g = goalFor(k).daily; return g > 0 && totalOn(k) >= g; };
+
+function streak(pred){
+  const t = todayKey();
+  let cur = 0, k = pred(t) ? t : addDays(t, -1);
+  while (pred(k)){ cur++; k = addDays(k, -1); }
+  let best = 0, run = 0, prev = null;
+  for (const d of idx.keys){
+    if (!pred(d)){ run = 0; prev = null; continue; }
+    run = (prev && addDays(prev, 1) === d) ? run + 1 : 1;
+    prev = d; if (run > best) best = run;
+  }
+  return {cur, best:Math.max(best, cur), todayDone:pred(t)};
+}
+
+/* ---------- Actions ---------- */
+function logSet(count){
+  data.sets.push({id:uid(), ts:Date.now(), count});
+  save(); renderAll(); toast(`Logged ${plural(count, 'pushup')}`);
+}
+function editSet(id, count){
+  const s = data.sets.find(x => x.id === id); if (!s) return;
+  s.count = count; save(); renderAll(); toast('Set updated');
+}
+function deleteSet(id){
+  const i = data.sets.findIndex(x => x.id === id); if (i < 0) return;
+  const [removed] = data.sets.splice(i, 1);
+  save(); renderAll();
+  toast(`Deleted set of ${removed.count}`, 'Undo', () => { data.sets.push(removed); save(); renderAll(); });
+}
+
+/* ---------- UI helpers ---------- */
+const $ = id => document.getElementById(id);
+let toastTimer = null;
+function toast(msg, actionLabel, action){
+  const el = $('toast');
+  el.innerHTML = '';
+  const span = document.createElement('span'); span.textContent = msg; el.appendChild(span);
+  if (actionLabel){
+    const b = document.createElement('button'); b.textContent = actionLabel;
+    b.onclick = () => { el.hidden = true; clearTimeout(toastTimer); action(); };
+    el.appendChild(b);
+  }
+  el.hidden = false; clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, actionLabel ? 6000 : 2200);
+}
+function openModal(html, bind){ const c = $('modalCard'); c.innerHTML = html; $('modal').hidden = false; bind && bind(c); }
+function closeModal(){ $('modal').hidden = true; $('modalCard').innerHTML = ''; }
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+function setRow(s, n){
+  return `<div class="set-row"><span class="set-num">SET ${n}</span><span class="set-time">${timeFmt.format(s.ts)}</span>` +
+         `<span class="set-count">${s.count}</span><button class="icon-btn" data-edit="${s.id}">EDIT</button>` +
+         `<button class="icon-btn" data-del="${s.id}">DEL</button></div>`;
+}
+function setListHTML(k, newestFirst){
+  const sets = setsOn(k);
+  if (!sets.length) return `<div class="empty-note">No sets logged.</div>`;
+  const rows = sets.map((s, i) => setRow(s, i + 1));
+  return (newestFirst ? rows.reverse() : rows).join('');
+}
+function tile(label, val, sub, pct, warn){
+  return `<div class="tile"><div class="tile-label">${label}</div><div class="tile-val">${val}</div>` +
+         `<div class="tile-sub${warn ? ' warn' : ''}">${sub || ''}</div>` +
+         (pct == null ? '' : `<div class="bar"><i style="width:${Math.min(100, Math.round(pct * 100))}%"></i></div>`) + `</div>`;
+}
+
+document.addEventListener('click', e => {
+  const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]');
+  if (ed) openEdit(ed.dataset.edit);
+  else if (dl) deleteSet(dl.dataset.del);
+});
+
+function openEdit(id){
+  const s = data.sets.find(x => x.id === id); if (!s) return;
+  const k = dayKey(s.ts);
+  openModal(
+    `<div class="modal-title">Edit Set</div><div class="modal-sub">${fmtDay(k)} &middot; ${timeFmt.format(s.ts)}</div>` +
+    `<input class="modal-input" id="editVal" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${s.count}">` +
+    `<div class="row2"><button class="btn chamfer small ghost" id="editCancel">Cancel</button><button class="btn chamfer small" id="editSave">Save</button></div>` +
+    `<button class="btn chamfer small ghost" id="editDelete">Delete Set</button>`,
+    c => {
+      const inp = c.querySelector('#editVal');
+      inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 3); });
+      c.querySelector('#editCancel').onclick = closeModal;
+      c.querySelector('#editDelete').onclick = () => { closeModal(); deleteSet(id); };
+      c.querySelector('#editSave').onclick = () => {
+        const v = parseInt(inp.value, 10);
+        if (!posInt(v)) { inp.focus(); return; }
+        closeModal(); editSet(id, v);
+      };
+      setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    });
+}
+
+/* ---------- Decorations ---------- */
+const TICKS = 60;
+(function ringTicks(){
+  let out = '';
+  for (let i = 0; i < TICKS; i++){
+    const a = -Math.PI/2 + 2*Math.PI*i/TICKS, r1 = i % 5 ? 100 : 97, r2 = 106;
+    out += `<line class="tick" data-i="${i}" x1="${110 + r1*Math.cos(a)}" y1="${110 + r1*Math.sin(a)}" x2="${110 + r2*Math.cos(a)}" y2="${110 + r2*Math.sin(a)}"/>`;
+  }
+  $('ringTicks').innerHTML = out;
+})();
+const CIRC = 2 * Math.PI * 84;
+$('ringFg').style.strokeDasharray = CIRC;
+
+/* ---------- Render: today ---------- */
+function renderToday(){
+  const t = todayKey(), g = goalFor(t), tot = totalOn(t), n = setsOn(t).length;
+  const pct = g.daily ? Math.min(tot / g.daily, 1) : 0;
+  $('todayTotal').textContent = fmtNum(tot);
+  $('todayGoal').textContent = `of ${fmtNum(g.daily)}`;
+  $('todayFlag').textContent = tot >= g.daily ? 'GOAL MET' : `${fmtNum(g.daily - tot)} TO GO`;
+  $('todaySets').textContent = n ? `${plural(n, 'set')} today` : 'No sets yet today';
+  $('ringFg').style.strokeDashoffset = CIRC * (1 - pct);
+  const lit = Math.round(pct * TICKS);
+  document.querySelectorAll('#ringTicks .tick').forEach(el => el.classList.toggle('lit', +el.dataset.i < lit));
+
+  const s1 = streak(hasSet), s2 = streak(metGoal);
+  $('streakTiles').innerHTML =
+    tile('Daily Streak', `${s1.cur} <small>${s1.cur === 1 ? 'DAY' : 'DAYS'}</small>`,
+         (!s1.todayDone && s1.cur > 0) ? 'Log a set today to keep it' : `Best ${plural(s1.best, 'day')}`, null, !s1.todayDone && s1.cur > 0) +
+    tile('Goal Streak', `${s2.cur} <small>${s2.cur === 1 ? 'DAY' : 'DAYS'}</small>`,
+         (!s2.todayDone && s2.cur > 0) ? 'Hit today’s goal to keep it' : `Best ${plural(s2.best, 'day')}`, null, !s2.todayDone && s2.cur > 0);
+
+  $('todayList').innerHTML = setListHTML(t, true);
+
+  const mon = mondayOf(t), wk = sumRange(mon, addDays(mon, 6));
+  const ym = t.slice(0, 7), mo = sumRange(ym + '-01', monthEnd(ym));
+  const l7 = sumRange(addDays(t, -6), t), l30 = sumRange(addDays(t, -29), t);
+  $('totalTiles').innerHTML =
+    tile('This Week', fmtNum(wk), `Goal ${fmtNum(g.weekly)} · Mon–Sun`, g.weekly ? wk / g.weekly : 0) +
+    tile('This Month', fmtNum(mo), `Goal ${fmtNum(g.monthly)} · ${MON[+ym.slice(5) - 1]}`, g.monthly ? mo / g.monthly : 0) +
+    tile('Last 7 Days', fmtNum(l7), `Avg ${fmtNum(Math.round(l7 / 7))} / day`) +
+    tile('Last 30 Days', fmtNum(l30), `Avg ${fmtNum(Math.round(l30 / 30))} / day`);
+}
+
+/* ---------- Keypad ---------- */
+let entry = '';
+function renderEntry(){
+  const d = $('display');
+  d.textContent = entry || '0';
+  d.classList.toggle('empty', !entry);
+  $('logBtn').disabled = !(parseInt(entry, 10) > 0);
+}
+$('keys').addEventListener('click', e => {
+  const b = e.target.closest('[data-k]'); if (!b) return;
+  const k = b.dataset.k;
+  if (k === 'C') entry = '';
+  else if (k === 'B') entry = entry.slice(0, -1);
+  else if (entry.length < 3) entry = (entry === '' && k === '0') ? '' : entry + k;
+  renderEntry();
+});
+$('logBtn').addEventListener('click', () => {
+  const v = parseInt(entry, 10); if (!posInt(v)) return;
+  entry = ''; renderEntry(); logSet(v);
+});
+
+/* ---------- Render: calendar ---------- */
+let calMonth = todayKey().slice(0, 7);
+let selDay = todayKey();
+function renderCalendar(){
+  const t = todayKey(), curYM = t.slice(0, 7);
+  const firstYM = idx.keys.length ? idx.keys[0].slice(0, 7) : curYM;
+  if (calMonth > curYM) calMonth = curYM;
+  $('calTitle').textContent = fmtMonth(calMonth);
+  $('calPrev').disabled = calMonth <= firstYM;
+  $('calNext').disabled = calMonth >= curYM;
+  const start = calMonth + '-01', end = monthEnd(calMonth);
+  const mt = sumRange(start, end), ad = activeDays(start, end);
+  $('calSub').textContent = `${fmtNum(mt)} pushups · ${plural(ad, 'active day')}`;
+
+  let html = ['M','T','W','T','F','S','S'].map(x => `<div class="cal-dow">${x}</div>`).join('');
+  const offset = (dow(start) + 6) % 7;
+  for (let i = 0; i < offset; i++) html += `<div class="cal-cell blank"></div>`;
+  for (let k = start; k <= end; k = addDays(k, 1)){
+    const tot = totalOn(k), cls = ['cal-cell'];
+    if (tot > 0) cls.push(metGoal(k) ? 'met' : 'has');
+    if (k === t) cls.push('today');
+    if (k === selDay) cls.push('sel');
+    if (k > t) cls.push('future');
+    html += `<button class="${cls.join(' ')}" data-day="${k}"${k > t ? ' disabled' : ''}><span class="d">${+k.slice(8)}</span><span class="v">${tot ? fmtNum(tot) : ''}</span></button>`;
+  }
+  $('calGrid').innerHTML = html;
+  renderDayDetail();
+}
+function renderDayDetail(){
+  const k = selDay, tot = totalOn(k), g = goalFor(k), n = setsOn(k).length;
+  const status = tot === 0 ? 'No pushups' : (tot >= g.daily ? 'Goal met' : `${fmtNum(g.daily - tot)} short of goal`);
+  $('dayDetail').innerHTML =
+    `<div class="day-title">${fmtDay(k)}${k === todayKey() ? ' · Today' : ''}</div>` +
+    `<div class="day-sub">${fmtNum(tot)} pushups · ${plural(n, 'set')} · Goal ${fmtNum(g.daily)} · ${status}</div>` +
+    setListHTML(k, false);
+}
+$('calGrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-day]'); if (!b || b.disabled) return;
+  selDay = b.dataset.day; renderCalendar();
+});
+$('calPrev').onclick = () => { calMonth = shiftMonth(calMonth, -1); renderCalendar(); };
+$('calNext').onclick = () => { calMonth = shiftMonth(calMonth, 1); renderCalendar(); };
+
+/* ---------- Render: stats ---------- */
+let range = 'month';
+let graphState = null;
+function rangeDays(){
+  const t = todayKey();
+  let start;
+  if (range === 'week') start = addDays(t, -6);
+  else if (range === 'month') start = addDays(t, -29);
+  else if (range === 'year') start = addDays(t, -364);
+  else { start = idx.keys.length ? idx.keys[0] : t; if (start > addDays(t, -6)) start = addDays(t, -6); }
+  const days = [];
+  for (let k = start; k <= t; k = addDays(k, 1)) days.push(k);
+  return days;
+}
+function niceStep(max){
+  const raw = max / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / mag;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
+}
+function drawGraph(){
+  const svg = $('graph');
+  const W = Math.max(280, svg.clientWidth || svg.parentNode.clientWidth - 32), H = 230;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W);
+  const pl = 38, pr = 6, pt = 10, pb = 24, pw = W - pl - pr, ph = H - pt - pb;
+  const days = rangeDays(), n = days.length;
+  const vals = days.map(totalOn), goals = days.map(k => goalFor(k).daily);
+  let mx = 10; for (let i = 0; i < n; i++){ if (vals[i] > mx) mx = vals[i]; if (goals[i] > mx) mx = goals[i]; }
+  const step = niceStep(mx * 1.05), yMax = Math.ceil(mx * 1.05 / step) * step;
+  const y = v => pt + ph * (1 - v / yMax);
+  const bw = pw / n, gap = n <= 40 ? bw * 0.28 : n <= 120 ? bw * 0.12 : 0;
+  let out = '';
+  for (let v = 0; v <= yMax + 1e-9; v += step){
+    out += `<line class="g-grid" x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}"/>`;
+    out += `<text class="g-axis" x="${pl - 6}" y="${y(v) + 3}" text-anchor="end">${fmtNum(v)}</text>`;
+  }
+  for (let i = 0; i < n; i++){
+    if (!vals[i]) continue;
+    const x = pl + i * bw + gap / 2, h = ph * vals[i] / yMax;
+    out += `<rect x="${x}" y="${pt + ph - h}" width="${Math.max(bw - gap, 0.6)}" height="${h}" fill="${vals[i] >= goals[i] ? '#D40000' : '#5c0000'}"/>`;
+  }
+  let d = '';
+  for (let i = 0; i < n; i++){
+    const x0 = pl + i * bw, x1 = x0 + bw, yy = y(goals[i]);
+    d += (i ? `L${x0},${yy}` : `M${x0},${yy}`) + `L${x1},${yy}`;
+  }
+  out += `<path class="g-goal" d="${d}"/>`;
+  // x labels
+  const lbl = (i, text) => `<text class="g-axis" x="${pl + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle">${text}</text>`;
+  if (range === 'week'){
+    days.forEach((k, i) => { out += lbl(i, DOW[dow(k)]); });
+  } else if (range === 'month'){
+    days.forEach((k, i) => { if ((n - 1 - i) % 6 === 0){ const [,m,dd] = k.split('-').map(Number); out += lbl(i, `${m}/${dd}`); } });
+  } else {
+    const starts = [];
+    days.forEach((k, i) => { if (k.endsWith('-01')) starts.push(i); });
+    const maxL = Math.max(1, Math.floor(pw / 42)), every = Math.ceil(starts.length / maxL) || 1;
+    if (!starts.length){
+      days.forEach((k, i) => { if ((n - 1 - i) % Math.ceil(n / 5) === 0){ const [,m,dd] = k.split('-').map(Number); out += lbl(i, `${m}/${dd}`); } });
+    } else {
+      starts.forEach((i, j) => {
+        if (j % every) return;
+        const [yy, m] = days[i].split('-').map(Number);
+        out += lbl(i, m === 1 || every >= 12 ? `${MON[m-1]} ’${String(yy).slice(2)}` : MON[m-1]);
+      });
+    }
+  }
+  out += `<g id="gSel"></g>`;
+  svg.innerHTML = out;
+  graphState = {days, vals, goals, pl, pt, ph, bw, W};
+
+  // range summary tiles
+  const tot = vals.reduce((a, b) => a + b, 0), act = vals.filter(v => v > 0).length;
+  let bi = -1; vals.forEach((v, i) => { if (v > 0 && (bi < 0 || v > vals[bi])) bi = i; });
+  const met = vals.filter((v, i) => v > 0 && v >= goals[i]).length;
+  $('rangeTiles').innerHTML =
+    tile('Range Total', fmtNum(tot), `${plural(n, 'day')}`) +
+    tile('Daily Average', fmtNum(Math.round(tot / n)), `${plural(act, 'active day')}`) +
+    tile('Best Day', bi >= 0 ? fmtNum(vals[bi]) : '—', bi >= 0 ? fmtDay(days[bi]) : '') +
+    tile('Goal Met', `${met} <small>/ ${n}</small>`, `${n ? Math.round(met / n * 100) : 0}% of days`);
+  $('readout').textContent = 'Tap a bar for details';
+}
+$('graph').addEventListener('click', e => {
+  if (!graphState) return;
+  const svg = $('graph'), r = svg.getBoundingClientRect(), g = graphState;
+  const x = (e.clientX - r.left) * (g.W / r.width);
+  const i = Math.floor((x - g.pl) / g.bw);
+  if (i < 0 || i >= g.days.length) return;
+  $('gSel').innerHTML = `<rect class="g-sel" x="${g.pl + i * g.bw}" y="${g.pt}" width="${Math.max(g.bw, 1)}" height="${g.ph}"/>`;
+  $('readout').textContent = `${fmtDay(g.days[i])} · ${fmtNum(g.vals[i])} pushups · goal ${fmtNum(g.goals[i])}`;
+});
+$('rangeSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-r]'); if (!b) return;
+  range = b.dataset.r; renderStats();
+});
+
+function renderStats(){
+  document.querySelectorAll('#rangeSeg button').forEach(b => b.classList.toggle('on', b.dataset.r === range));
+  const s1 = streak(hasSet), s2 = streak(metGoal);
+  $('statStreaks').innerHTML =
+    tile('Current Daily', `${s1.cur} <small>DAYS</small>`, 'At least one set') +
+    tile('Longest Daily', `${s1.best} <small>DAYS</small>`, 'All time') +
+    tile('Current Goal', `${s2.cur} <small>DAYS</small>`, 'Daily goal met') +
+    tile('Longest Goal', `${s2.best} <small>DAYS</small>`, 'All time');
+  drawGraph();
+
+  // Personal records
+  if (!data.sets.length){ $('prList').innerHTML = `<div class="empty-note">Records appear after your first set.</div>`; return; }
+  let bigSet = data.sets[0];
+  for (const s of data.sets) if (s.count > bigSet.count || (s.count === bigSet.count && s.ts < bigSet.ts)) bigSet = s;
+  let bigDay = null; const weeks = new Map(), months = new Map();
+  for (const k of idx.keys){
+    const v = totalOn(k);
+    if (!bigDay || v > totalOn(bigDay)) bigDay = k;
+    const w = mondayOf(k); weeks.set(w, (weeks.get(w) || 0) + v);
+    const m = k.slice(0, 7); months.set(m, (months.get(m) || 0) + v);
+  }
+  const best = map => { let bk = null, bv = -1; for (const [k, v] of map) if (v > bv){ bk = k; bv = v; } return [bk, bv]; };
+  const [bw, bwv] = best(weeks), [bm, bmv] = best(months);
+  const life = data.sets.reduce((a, s) => a + s.count, 0);
+  const pr = (label, val, sub) => `<div class="pr-row"><span class="pr-label">${label}</span><span class="pr-val">${val}<small>${sub}</small></span></div>`;
+  $('prList').innerHTML =
+    pr('Biggest Set', fmtNum(bigSet.count), `${fmtDayYear(dayKey(bigSet.ts))} · ${timeFmt.format(bigSet.ts)}`) +
+    pr('Biggest Day', fmtNum(totalOn(bigDay)), fmtDayYear(bigDay)) +
+    pr('Best Week', fmtNum(bwv), `Week of ${fmtDayYear(bw)}`) +
+    pr('Best Month', fmtNum(bmv), fmtMonth(bm)) +
+    pr('Lifetime Total', fmtNum(life), `${plural(data.sets.length, 'set')} · ${plural(idx.keys.length, 'active day')}`) +
+    pr('Average Set', fmtNum(Math.round(life / data.sets.length)), 'Pushups per set');
+}
+
+/* ---------- Settings ---------- */
+function renderSettings(){
+  const g = goalFor(todayKey());
+  $('gDaily').value = g.daily; $('gWeekly').value = g.weekly; $('gMonthly').value = g.monthly;
+}
+['gDaily','gWeekly','gMonthly'].forEach(id => $(id).addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); }));
+$('saveGoals').onclick = () => {
+  const daily = parseInt($('gDaily').value, 10), weekly = parseInt($('gWeekly').value, 10), monthly = parseInt($('gMonthly').value, 10);
+  if (![daily, weekly, monthly].every(posInt)){ toast('Enter whole numbers above zero'); return; }
+  const t = todayKey(), entry = {from:t, daily, weekly, monthly};
+  const i = data.goals.findIndex(g => g.from === t);
+  if (i >= 0) data.goals[i] = entry;
+  else { data.goals.push(entry); data.goals.sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0); }
+  save(); renderAll(); toast('Goals saved');
+  document.activeElement && document.activeElement.blur();
+};
+$('exportBtn').onclick = async () => {
+  const name = `pushups-${todayKey()}.json`;
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  try {
+    const file = new File([blob], name, {type:'application/json'});
+    if (navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'Pushup Tracker backup'}); return; }
+  } catch(e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+};
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  let incoming = null;
+  try { incoming = normalize(JSON.parse(await f.text())); } catch(err) {}
+  if (!incoming){ toast('That file is not a valid backup'); return; }
+  openModal(
+    `<div class="modal-title">Replace Data?</div>` +
+    `<div class="modal-sub">This replaces the ${plural(data.sets.length, 'set')} on this device with the ${plural(incoming.sets.length, 'set')} in the backup.</div>` +
+    `<div class="row2"><button class="btn chamfer small ghost" id="impNo">Cancel</button><button class="btn chamfer small" id="impYes">Replace</button></div>`,
+    c => {
+      c.querySelector('#impNo').onclick = closeModal;
+      c.querySelector('#impYes').onclick = () => { data = incoming; save(); closeModal(); renderAll(); toast('Backup imported'); };
+    });
+});
+
+/* ---------- Tabs ---------- */
+let view = 'today';
+function showView(v){
+  view = v;
+  document.querySelectorAll('.view').forEach(s => { s.hidden = s.id !== 'view-' + v; });
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.view === v));
+  if (v === 'stats') renderStats();
+  if (v === 'calendar') renderCalendar();
+  if (v === 'settings') renderSettings();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showView(t.dataset.view)));
+
+/* ---------- Render all + rollover ---------- */
+let lastToday = todayKey();
+function renderAll(){
+  buildIndex();
+  renderToday();
+  renderCalendar();
+  if (view === 'stats') renderStats();
+  if (view === 'settings') renderSettings();
+}
+function checkRollover(){
+  const t = todayKey();
+  if (t !== lastToday){
+    if (selDay === lastToday) selDay = t;
+    if (calMonth === lastToday.slice(0, 7)) calMonth = t.slice(0, 7);
+    lastToday = t; renderAll();
+  }
+}
+setInterval(checkRollover, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkRollover(); });
+let rT = null;
+window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if (view === 'stats') drawGraph(); }, 150); });
+
+renderEntry();
+renderAll();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+})();
+</script>
+</body>
+</html>
