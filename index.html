@@ -42,18 +42,22 @@ button{font:inherit;cursor:pointer}
 .card::after{bottom:-1px;right:-1px;border-left:none;border-top:none}
 
 /* Ring */
-.hero{display:flex;flex-direction:column;align-items:center}
-.ring-wrap{position:relative;width:220px;height:220px}
-.ring{width:220px;height:220px}
+.hero{display:flex;align-items:center;gap:12px;padding:14px 12px}
+.hero-left{display:flex;flex-direction:column;align-items:center;flex:0 0 auto}
+.hero-right{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.hero-right .tile{padding:9px 10px}
+.hero-right .tile-val{font-size:24px;margin-top:2px}
+.ring-wrap{position:relative;width:150px;height:150px}
+.ring{width:150px;height:150px}
 .ring-bg{fill:none;stroke:var(--red-faint);stroke-width:12}
 .ring-fg{fill:none;stroke:var(--red);stroke-width:12;transition:stroke-dashoffset .5s ease}
 .tick{stroke:#2e1010;stroke-width:2}
 .tick.lit{stroke:var(--red-hi)}
 .ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.ring-total{font-size:54px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
-.ring-goal{font-size:11px;letter-spacing:.28em;color:var(--muted);margin-top:6px;text-transform:uppercase}
-.ring-flag{font-size:10px;letter-spacing:.3em;color:var(--red-hi);margin-top:6px;min-height:12px}
-.hero-sub{font-size:11px;letter-spacing:.28em;color:var(--muted);text-transform:uppercase;margin-top:6px}
+.ring-total{font-size:38px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.ring-goal{font-size:9px;letter-spacing:.24em;color:var(--muted);margin-top:4px;text-transform:uppercase}
+.ring-flag{font-size:8px;letter-spacing:.24em;color:var(--red-hi);margin-top:4px;min-height:10px}
+.hero-sub{font-size:9px;letter-spacing:.24em;color:var(--muted);text-transform:uppercase;margin-top:4px}
 
 /* Streak + stat tiles */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -67,12 +71,12 @@ button{font:inherit;cursor:pointer}
 .bar>i{display:block;height:100%;background:var(--red);max-width:100%}
 
 /* Keypad */
-.display{font-size:58px;font-weight:700;text-align:center;letter-spacing:.06em;min-height:78px;
-  font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line);margin-bottom:12px;padding-bottom:6px}
+.display{font-size:48px;font-weight:700;text-align:center;letter-spacing:.06em;min-height:62px;
+  font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line);margin-bottom:10px;padding-bottom:4px}
 .display.empty{color:#3a3a3a}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .chamfer{clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}
-.key{height:58px;font-size:24px;color:var(--cream);background:var(--panel2);border:none;touch-action:manipulation}
+.key{height:52px;font-size:24px;color:var(--cream);background:var(--panel2);border:none;touch-action:manipulation}
 .key:active{background:var(--red-dk)}
 .key.fn{font-size:12px;letter-spacing:.2em;color:var(--muted)}
 .btn{display:block;width:100%;height:54px;border:none;background:var(--red);color:#fff;font-size:14px;
@@ -181,6 +185,7 @@ button{font:inherit;cursor:pointer}
     <!-- TODAY -->
     <section class="view" id="view-today">
       <div class="card hero">
+        <div class="hero-left">
         <div class="ring-wrap">
           <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
             <g id="ringTicks"></g>
@@ -194,12 +199,12 @@ button{font:inherit;cursor:pointer}
           </div>
         </div>
         <div class="hero-sub" id="todaySets"></div>
+        </div>
+        <div class="hero-right" id="streakTiles"></div>
       </div>
 
-      <div class="grid2" id="streakTiles"></div>
-
-      <div class="rule">Log a Set</div>
-      <div class="card">
+      <div class="rule" style="margin-top:14px">Log a Set</div>
+      <div class="card" style="padding:14px">
         <div class="display empty" id="display">0</div>
         <div class="keys" id="keys">
           <button class="key chamfer" data-k="1">1</button><button class="key chamfer" data-k="2">2</button><button class="key chamfer" data-k="3">3</button>
