@@ -587,7 +587,7 @@ $('calPrev').onclick = () => { calMonth = shiftMonth(calMonth, -1); renderCalend
 $('calNext').onclick = () => { calMonth = shiftMonth(calMonth, 1); renderCalendar(); };
 
 /* ---------- Render: stats ---------- */
-let range = 'month';
+let range = 'week';
 let graphState = null;
 function rangeDays(){
   const t = todayKey();
